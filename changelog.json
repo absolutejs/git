@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Ships the Business Source License 1.1 LICENSE file its package.json already declared"
+				}
+			],
+			"date": "2026-12-09",
+			"version": "0.30.1"
+		},
+		{
+			"changes": [
+				{
 					"detail": "`compareGitHubCommits` also returns `authors`: each person who made a commit `head` has past `base` (the newest hundred), newest first and once each, as their GitHub account (login, profile and avatar), or by the name written in the commit when no account claims its email.",
 					"kind": "added",
 					"summary": "A comparison says who made the commits",
