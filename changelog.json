@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Builds its manifest and exported schemas with typebox 1.x, which @absolutejs/manifest 0.10 requires; with @sinclair/typebox, its setting schema was not recognised as a TypeBox schema",
+					"symbols": [
+						"manifest",
+						"GitRepositorySchema",
+						"GitRevisionSchema",
+						"GitPushEventSchema",
+						"GitPullRequestEventSchema",
+						"GitProvenanceSchema"
+					]
+				}
+			],
+			"date": "2026-12-10",
+			"version": "0.30.2"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Ships the Business Source License 1.1 LICENSE file its package.json already declared"
 				}

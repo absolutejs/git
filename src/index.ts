@@ -1,5 +1,5 @@
-import { Type, type Static } from "@sinclair/typebox";
-import { Value } from "@sinclair/typebox/value";
+import { Type, type Static, type StaticDecode, type TSchema } from "typebox";
+import { Value } from "typebox/value";
 
 const CommitShaSchema = Type.String({ pattern: "^[a-f0-9]{40,64}$" });
 /* HTTPS, or plain HTTP on a loopback host.
@@ -99,13 +99,13 @@ export type GitProvenance = Static<typeof GitProvenanceSchema>;
 export class GitIngestionError extends Error {}
 export class GitAuthorizationError extends GitIngestionError {}
 
-const decode = <Schema extends Parameters<typeof Value.Decode>[0]>(
+const decode = <Schema extends TSchema>(
   schema: Schema,
   value: unknown,
   label: string,
-): Static<Schema> => {
+): StaticDecode<Schema> => {
   try {
-    return Value.Decode(schema, value) as Static<Schema>;
+    return Value.Decode(schema, value);
   } catch {
     throw new GitIngestionError(`${label} is invalid`);
   }

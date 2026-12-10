@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/git",
-  "version": "0.30.1",
+  "version": "0.30.2",
   "description": "Provider-neutral authenticated Git source ingestion, webhook normalization, exact-revision materialization, and provenance for Bun and AbsoluteJS.",
   "repository": {
     "type": "git",
@@ -102,7 +102,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts src/github.ts src/github-app.ts src/github-app-user.ts src/gitlab.ts src/gitlab-user.ts src/bitbucket.ts src/bitbucket-user.ts src/gitea.ts src/gitea-user.ts src/azure-devops.ts src/azure-devops-user.ts src/checkout.ts src/manifest.ts --outdir dist --root src --splitting --sourcemap --target=bun --external @absolutejs/manifest --external @sinclair/typebox --external @sinclair/typebox/value && tsc --project tsconfig.build.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build src/index.ts src/github.ts src/github-app.ts src/github-app-user.ts src/gitlab.ts src/gitlab-user.ts src/bitbucket.ts src/bitbucket-user.ts src/gitea.ts src/gitea-user.ts src/azure-devops.ts src/azure-devops-user.ts src/checkout.ts src/manifest.ts --outdir dist --root src --splitting --sourcemap --target=bun --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --project tsconfig.build.json && absolute-manifest emit",
     "test": "bun test tests/",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"./**/*.{ts,json,md}\"",
@@ -122,11 +122,11 @@
   ],
   "dependencies": {
     "@absolutejs/linked-providers": "0.0.5",
-    "@absolutejs/manifest": "0.9.0",
-    "@sinclair/typebox": "^0.34.0"
+    "@absolutejs/manifest": "^0.10.0",
+    "typebox": "^1.4.8"
   },
   "devDependencies": {
-    "@absolutejs/changelog": "^0.6.0",
+    "@absolutejs/changelog": "^0.9.1",
     "@types/bun": "^1.3.14",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"
