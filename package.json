@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/git",
-  "version": "0.30.2",
+  "version": "0.30.3",
   "description": "Provider-neutral authenticated Git source ingestion, webhook normalization, exact-revision materialization, and provenance for Bun and AbsoluteJS.",
   "repository": {
     "type": "git",
@@ -121,12 +121,12 @@
     "deployment"
   ],
   "dependencies": {
-    "@absolutejs/linked-providers": "0.0.5",
+    "@absolutejs/linked-providers": "^0.0.9",
     "@absolutejs/manifest": "^0.10.0",
     "typebox": "^1.4.8"
   },
   "devDependencies": {
-    "@absolutejs/changelog": "^0.9.1",
+    "@absolutejs/changelog": "^0.10.0",
     "@types/bun": "^1.3.14",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"
