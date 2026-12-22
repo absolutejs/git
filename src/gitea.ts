@@ -1,3 +1,4 @@
+import { providerFetch } from "./providerFetch";
 import { GitIngestionError } from "./index";
 
 /* Gitea and its fork Forgejo share this API, and Codeberg is a Forgejo
@@ -108,7 +109,7 @@ export const getGiteaUser = async (options: {
   baseUrl: string;
   fetch?: Fetch;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("gitea", options.fetch)(
     `${trimmed(options.baseUrl)}/api/v1/user`,
     { headers: giteaHeaders(options.accessToken) },
   );
@@ -135,7 +136,7 @@ export const listGiteaRepositoriesForUser = async (options: {
   fetch?: Fetch;
 }): Promise<GiteaRepository[]> => {
   const base = trimmed(options.baseUrl);
-  const call = options.fetch ?? fetch;
+  const call = providerFetch("gitea", options.fetch);
   const collected: GiteaRepository[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const response = await call(
@@ -164,7 +165,7 @@ export const getGiteaRepository = async (options: {
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("gitea", options.fetch)(
     `${trimmed(options.baseUrl)}/api/v1/repos/${path}`,
     { headers: giteaHeaders(options.accessToken) },
   );

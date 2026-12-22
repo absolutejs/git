@@ -55,3 +55,45 @@ try {
 
 `@absolutejs/deploy/release-artifact` remains the ecosystem owner of immutable
 deployment archives and their SHA-256 integrity contract.
+
+## When something fails
+
+Provider API calls get a 30-second deadline unless you pass your own `signal`
+on the request. A checkout's `git` gives up on a transfer slower than 1 KB a
+second for a minute, so a stalled host doesn't hang a build. A failed checkout
+throws `GitCheckoutError` with a `reason`:
+
+| `reason`        | Meaning                                                          |
+| --------------- | ---------------------------------------------------------------- |
+| `credentials`   | the host refused the credential                                  |
+| `missing`       | the repository or commit is gone (deleted, or force-pushed away) |
+| `down`          | the host can't be reached                                        |
+| `timeout`       | the transfer stalled                                             |
+| `full`          | no disk left for the working directory or the fetch              |
+| `limits`        | the source is over `maxBytes` or `maxFiles`                      |
+| `unsafe`        | the source holds links or special files                          |
+| `cancelled`     | your `signal` aborted it                                         |
+| `configuration` | `git` couldn't run here                                          |
+| `error`         | anything else                                                    |
+
+## Health
+
+`@absolutejs/git/health` has checks for `@absolutejs/health`. Nothing to wire:
+provider calls, checkouts and GitHub webhook verification record themselves.
+
+```ts
+import { createHealthChecker } from "@absolutejs/health";
+import { createGitHealthChecks } from "@absolutejs/git/health";
+
+const checker = createHealthChecker({ checks: createGitHealthChecks() });
+```
+
+| Check           | Warns                                                                        | Fails                                                             |
+| --------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `git_providers` | a provider failed, refused, rate limited (each provider is judged by itself) | 3 in a row or half of at least 5; at once for refused credentials |
+| `git_checkout`  | a checkout failed; sources over their limits only ever warn                  | 3 in a row or half of at least 5; at once for refused credentials |
+| `git_webhooks`  | 3 deliveries in a row, or half of at least 5, failed their signature         | never: anyone can send one                                        |
+
+A provider's 404 or 422 is an answer about the request, not the provider, and
+counts as working. Messages name providers, steps and outcome kinds only: never
+a repository, ref, token or git's own output.

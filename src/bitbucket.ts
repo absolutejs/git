@@ -1,3 +1,4 @@
+import { providerFetch } from "./providerFetch";
 import { GitIngestionError } from "./index";
 
 const DEFAULT_BASE_URL = "https://api.bitbucket.org";
@@ -190,7 +191,7 @@ export const listBitbucketWorkspacesForUser = async (options: {
   return (
     await pagedValues({
       accessToken: options.accessToken,
-      call: options.fetch ?? fetch,
+      call: providerFetch("bitbucket", options.fetch),
       label: "Bitbucket workspace listing",
       origin: new URL(base).origin,
       url: `${base}/2.0/user/workspaces?pagelen=${PAGE_LENGTH}`,
@@ -220,7 +221,7 @@ export const getBitbucketUser = async (options: {
   baseUrl?: string;
   fetch?: Fetch;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("bitbucket", options.fetch)(
     `${baseFor(options.baseUrl)}/2.0/user`,
     { headers: bitbucketHeaders(options.accessToken) },
   );
@@ -249,7 +250,7 @@ export const listBitbucketRepositoriesForUser = async (options: {
 }): Promise<BitbucketRepository[]> => {
   const base = baseFor(options.baseUrl);
   const { origin } = new URL(base);
-  const call = options.fetch ?? fetch;
+  const call = providerFetch("bitbucket", options.fetch);
   const workspaces = await listBitbucketWorkspacesForUser(options);
   const collected: BitbucketRepository[] = [];
   for (const workspace of workspaces)
@@ -281,7 +282,7 @@ export const getBitbucketRepository = async (options: {
     .split("/")
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("bitbucket", options.fetch)(
     `${base}/2.0/repositories/${path}`,
     { headers: bitbucketHeaders(options.accessToken) },
   );

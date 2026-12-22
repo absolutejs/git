@@ -5,6 +5,29 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "assertGitRevisionAuthorized's emitted return type lists the same members in a different order (rebuilt with current TypeScript and typebox); nothing about it changed.",
+					"symbols": [
+						"assertGitRevisionAuthorized"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Git ingestion says what failed, and never hangs. Provider API calls (GitHub, GitLab, Bitbucket, Gitea, Azure DevOps) get a 30-second deadline unless the request carries its own signal. Checkouts give up on a transfer slower than 1 KB/s for a minute (git's http.lowSpeedLimit), and throw GitCheckoutError with a reason: credentials, missing, down, timeout, full, limits, unsafe, cancelled, configuration or error (a cancelled checkout used to read as 'git fetch failed (143)'). New @absolutejs/git/health: git_providers (each provider judged by its answers; 401 fails at once, GitHub's exhausted rate limit is busy), git_checkout (over-limit sources only warn) and git_webhooks (signature refusals warn only after a run of them). @absolutejs/health is an optional peer.",
+					"symbols": [
+						"createGitCheckout",
+						"GitCheckoutError",
+						"GitCheckoutFailure",
+						"createGitHealthChecks"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.31.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Depends on @absolutejs/linked-providers ^0.0.9, so it installs alongside the current release instead of pulling a second copy of 0.0.5"
 				}

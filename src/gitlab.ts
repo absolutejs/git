@@ -1,3 +1,4 @@
+import { providerFetch } from "./providerFetch";
 import { GitIngestionError } from "./index";
 
 const DEFAULT_BASE_URL = "https://gitlab.com";
@@ -115,7 +116,7 @@ export const getGitLabUser = async (options: {
   baseUrl?: string;
   fetch?: Fetch;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("gitlab", options.fetch)(
     `${baseFor(options.baseUrl)}/api/v4/user`,
     { headers: gitlabHeaders(options.accessToken) },
   );
@@ -137,7 +138,7 @@ export const listGitLabProjectsForUser = async (options: {
   fetch?: Fetch;
 }): Promise<GitLabRepository[]> => {
   const base = baseFor(options.baseUrl);
-  const call = options.fetch ?? fetch;
+  const call = providerFetch("gitlab", options.fetch);
   const collected: GitLabRepository[] = [];
   let page = 1;
   for (let request = 0; request < MAX_PAGES && page > 0; request += 1) {
@@ -167,7 +168,7 @@ export const getGitLabProject = async (options: {
   projectId: number | string;
 }): Promise<GitLabRepository> => {
   const base = baseFor(options.baseUrl);
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("gitlab", options.fetch)(
     `${base}/api/v4/projects/${encodeURIComponent(String(options.projectId))}`,
     { headers: gitlabHeaders(options.accessToken) },
   );

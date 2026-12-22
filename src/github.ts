@@ -1,3 +1,4 @@
+import { recordGitProblem, recordGitSuccess } from "./healthLog";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   GitIngestionError,
@@ -62,8 +63,10 @@ export const verifyGitHubWebhookEnvelope = (
   options: GitHubWebhookOptions,
   eventName: string | readonly string[],
 ) => {
-  if (options.secret.length < 16)
+  if (options.secret.length < 16) {
+    recordGitProblem("webhook", "github", "configuration");
     throw new GitIngestionError("GitHub webhook secret is too short");
+  }
   const accepted = typeof eventName === "string" ? [eventName] : eventName;
   const event = header(options.headers, "x-github-event");
   if (event === null || !accepted.includes(event))
@@ -75,8 +78,12 @@ export const verifyGitHubWebhookEnvelope = (
     throw new GitIngestionError("GitHub webhook delivery id is missing");
   const signature = header(options.headers, "x-hub-signature-256");
   const bytes = bodyBytes(options.body);
-  if (!signature || !verifySignature(bytes, signature, options.secret))
+  if (!signature || !verifySignature(bytes, signature, options.secret)) {
+    // Anyone can send one; every delivery failing means our secret is wrong.
+    recordGitProblem("webhook", "github", "rejected");
     throw new GitIngestionError("GitHub webhook signature is invalid");
+  }
+  recordGitSuccess("webhook", "github");
 
   let payload: unknown;
   try {

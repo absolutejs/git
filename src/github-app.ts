@@ -1,3 +1,4 @@
+import { providerFetch } from "./providerFetch";
 import { createPrivateKey, sign } from "node:crypto";
 import {
   GitIngestionError,
@@ -242,7 +243,7 @@ export const createGitHubCheckRun = async (options: {
   repositoryFullName: string;
   status: GitHubCheckRunStatus;
 }): Promise<GitHubCheckRun> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/check-runs`,
     {
       body: JSON.stringify({
@@ -271,7 +272,7 @@ export const updateGitHubCheckRun = async (options: {
   repositoryFullName: string;
   status: GitHubCheckRunStatus;
 }): Promise<GitHubCheckRun> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/check-runs/${integer(options.checkRunId, "GitHub check run id")}`,
     {
       body: JSON.stringify(checkRunBody(options)),
@@ -306,7 +307,7 @@ export const listGitHubCommitCheckRuns = async (options: {
   if (!/^[0-9a-f]{40}$/.test(options.headSha))
     throw new GitIngestionError("GitHub commit sha is invalid");
   const entries = await listPages(
-    options.fetch ?? fetch,
+    providerFetch("github", options.fetch),
     (page) =>
       `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/commits/${options.headSha}/check-runs?filter=latest&per_page=${PER_PAGE}&page=${page}`,
     options.installationToken,
@@ -405,7 +406,7 @@ export const getGitHubAppInstallation = async (options: {
   fetch?: Fetch;
   installationId: number;
 }): Promise<GitHubAppInstallation> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/app/installations/${options.installationId}`,
     { headers: githubHeaders(options.appJwt) },
   );
@@ -442,7 +443,7 @@ export const createGitHubAppInstallationToken = async (options: {
   permissions?: GitHubAppTokenPermissions;
   repositoryIds?: readonly number[];
 }): Promise<GitHubAppInstallationToken> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/app/installations/${options.installationId}/access_tokens`,
     {
       body: JSON.stringify({
@@ -496,7 +497,7 @@ export const listGitHubAppRepositories = async (options: {
   installationToken: string;
 }): Promise<GitHubAppRepository[]> => {
   const entries = await listPages(
-    options.fetch ?? fetch,
+    providerFetch("github", options.fetch),
     (page) =>
       `https://api.github.com/installation/repositories?per_page=${PER_PAGE}&page=${page}`,
     options.installationToken,
@@ -526,7 +527,7 @@ export const getGitHubUser = async (options: {
   fetch?: Fetch;
   userAccessToken: string;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     "https://api.github.com/user",
     {
       headers: githubHeaders(options.userAccessToken),
@@ -549,7 +550,7 @@ export const listGitHubAppInstallationsForUser = async (options: {
   userAccessToken: string;
 }): Promise<GitHubAppInstallation[]> => {
   const entries = await listPages(
-    options.fetch ?? fetch,
+    providerFetch("github", options.fetch),
     (page) =>
       `https://api.github.com/user/installations?per_page=${PER_PAGE}&page=${page}`,
     options.userAccessToken,
@@ -584,7 +585,7 @@ export const listGitHubAppRepositoriesForUser = async (options: {
   userAccessToken: string;
 }): Promise<GitHubAppRepository[]> => {
   const entries = await listPages(
-    options.fetch ?? fetch,
+    providerFetch("github", options.fetch),
     (page) =>
       `https://api.github.com/user/installations/${options.installationId}/repositories?per_page=${PER_PAGE}&page=${page}`,
     options.userAccessToken,
@@ -659,7 +660,7 @@ export const createGitHubRepository = async (options: {
     options.owner.kind === "organization"
       ? `https://api.github.com/orgs/${encodeURIComponent(login)}/repos`
       : "https://api.github.com/user/repos";
-  const response = await (options.fetch ?? fetch)(url, {
+  const response = await providerFetch("github", options.fetch)(url, {
     body: JSON.stringify({
       auto_init: false,
       ...(options.description ? { description: options.description } : {}),
@@ -950,7 +951,7 @@ export const findGitHubPullRequest = async (options: {
     head: `${owner}:${branchName(options.head, "GitHub pull request head")}`,
     state: "open",
   });
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls?${query}`,
     { headers: githubHeaders(options.installationToken) },
   );
@@ -966,7 +967,7 @@ export const getGitHubPullRequest = async (options: {
   number: number;
   repositoryFullName: string;
 }): Promise<GitHubPullRequest> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls/${integer(options.number, "GitHub pull request number")}`,
     { headers: githubHeaders(options.installationToken) },
   );
@@ -1037,7 +1038,7 @@ export const compareGitHubCommits = async (options: {
   ] as const)
     if (!/^[0-9a-f]{40}$/.test(sha))
       throw new GitIngestionError(`GitHub comparison ${label} is invalid`);
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/compare/${options.base}...${options.head}?per_page=${COMPARE_PAGE}`,
     { headers: githubHeaders(options.installationToken) },
   );
@@ -1071,7 +1072,7 @@ export const createGitHubPullRequest = async (options: {
   repositoryFullName: string;
   title: string;
 }): Promise<GitHubPullRequest> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls`,
     {
       body: JSON.stringify({
@@ -1099,7 +1100,7 @@ export const updateGitHubPullRequest = async (options: {
   repositoryFullName: string;
   title?: string;
 }): Promise<GitHubPullRequest> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls/${integer(options.number, "GitHub pull request number")}`,
     {
       body: JSON.stringify({
@@ -1143,7 +1144,7 @@ export const mergeGitHubPullRequest = async (options: {
   repositoryFullName: string;
   sha: string;
 }): Promise<{ sha: string }> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls/${integer(options.number, "GitHub pull request number")}/merge`,
     {
       body: JSON.stringify({
@@ -1187,7 +1188,7 @@ export const markGitHubPullRequestReady = async (options: {
   installationToken: string;
   nodeId: string;
 }): Promise<{ draft: boolean }> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     "https://api.github.com/graphql",
     {
       body: JSON.stringify({
@@ -1252,7 +1253,7 @@ export const listGitHubBranchRules = async (options: {
   const rules: GitHubBranchRule[] = [];
   const PAGE_SIZE = 100;
   for (let page = 1; ; page += 1) {
-    const response = await (options.fetch ?? fetch)(
+    const response = await providerFetch("github", options.fetch)(
       `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/rules/branches/${branch}?per_page=${PAGE_SIZE}&page=${page}`,
       { headers: githubHeaders(options.installationToken) },
     );
@@ -1293,7 +1294,7 @@ export const getGitHubRepositoryMergeSettings = async (options: {
   installationToken: string;
   repositoryFullName: string;
 }): Promise<GitHubRepositoryMergeSettings> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}`,
     { headers: githubHeaders(options.installationToken) },
   );
@@ -1321,7 +1322,7 @@ export const commentOnGitHubPullRequest = async (options: {
   number: number;
   repositoryFullName: string;
 }): Promise<{ id: number }> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/issues/${integer(options.number, "GitHub pull request number")}/comments`,
     {
       body: JSON.stringify({ body: string(options.body, "GitHub comment") }),
@@ -1352,7 +1353,7 @@ export const reviewGitHubPullRequest = async (options: {
   repositoryFullName: string;
   token: string;
 }): Promise<{ id: number; state: string }> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     `https://api.github.com/repos/${repositoryPath(options.repositoryFullName)}/pulls/${integer(options.number, "GitHub pull request number")}/reviews`,
     {
       body: JSON.stringify({
@@ -1390,7 +1391,7 @@ export const getGitHubPullRequestReadiness = async (options: {
   installationToken: string;
   nodeId: string;
 }): Promise<GitHubPullRequestReadiness> => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("github", options.fetch)(
     "https://api.github.com/graphql",
     {
       body: JSON.stringify({
