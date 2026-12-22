@@ -1,3 +1,4 @@
+import { providerFetch } from "./providerFetch";
 import { GitIngestionError } from "./index";
 
 /* Azure DevOps splits what the other hosts keep together: an account is an
@@ -92,7 +93,7 @@ export const getAzureDevOpsProfile = async (options: {
   accessToken: string;
   fetch?: Fetch;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("azure-devops", options.fetch)(
     `${IDENTITY_ORIGIN}/_apis/profile/profiles/me?api-version=${API_VERSION}`,
     { headers: headersFor(options.accessToken) },
   );
@@ -125,7 +126,7 @@ export const listAzureDevOpsOrganizations = async (options: {
   fetch?: Fetch;
   memberId: string;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("azure-devops", options.fetch)(
     `${IDENTITY_ORIGIN}/_apis/accounts?memberId=${encodeURIComponent(options.memberId)}&api-version=${API_VERSION}`,
     { headers: headersFor(options.accessToken) },
   );
@@ -193,7 +194,7 @@ export const listAzureDevOpsRepositoriesForOrganization = async (options: {
   fetch?: Fetch;
   organization: string;
 }) => {
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("azure-devops", options.fetch)(
     `${RESOURCE_ORIGIN}/${encodeURIComponent(options.organization)}/_apis/git/repositories?includeAllUrls=true&api-version=${API_VERSION}`,
     { headers: headersFor(options.accessToken) },
   );
@@ -242,7 +243,7 @@ export const getAzureDevOpsRepository = async (options: {
     throw new GitIngestionError(
       "An Azure DevOps repository is organization/project/repository",
     );
-  const response = await (options.fetch ?? fetch)(
+  const response = await providerFetch("azure-devops", options.fetch)(
     `${RESOURCE_ORIGIN}/${encodeURIComponent(organization)}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(name)}?api-version=${API_VERSION}`,
     { headers: headersFor(options.accessToken) },
   );
