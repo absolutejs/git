@@ -35,6 +35,7 @@ const credential: ResolvedLinkedProviderCredential = {
 
 const resolver = (reports: LinkedProviderCredentialFailureReport[] = []) =>
   ({
+    mode: "synthetic" as const,
     getAccessToken: async () => ({
       accessToken: "bb_token",
       grantedScopes: ["repository"],
@@ -189,7 +190,6 @@ describe("createBitbucketUserClient", () => {
     expect(reports).toEqual([
       {
         code: "unauthorized",
-        message: "Bitbucket workspace listing failed with Bitbucket status 401",
       },
     ]);
   });
@@ -212,24 +212,14 @@ describe("createBitbucketUserClient", () => {
     expect(entry.id).toBe("{one-uuid}");
   });
 
-  test("hands back the owner's token for a clone", async () => {
+  test("keeps linked tokens private", async () => {
     const client = createBitbucketUserClient({
       credentials: resolver(),
       fetch: async () => page({}),
     });
 
-    expect(await client.getAccessToken("user-1")).toBe("bb_token");
-  });
-
-  test("refuses a token for an owner who has not linked Bitbucket", () => {
-    const client = createBitbucketUserClient({
-      credentials: resolver(),
-      fetch: async () => page({}),
-    });
-
-    expect(client.getAccessToken("user-2")).rejects.toBeInstanceOf(
-      BitbucketUserCredentialUnavailableError,
-    );
+    expect("getAccessToken" in client).toBe(false);
+    expect("getCloneCredential" in client).toBe(false);
   });
 
   test("reaches a Data Center instance at another origin", async () => {

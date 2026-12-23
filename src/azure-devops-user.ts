@@ -1,9 +1,5 @@
-import type {
-  LinkedProviderCredentialFailureReport,
-  LinkedProviderCredentialResolver,
-} from "@absolutejs/linked-providers";
+import type { LinkedProviderCredentialResolver } from "@absolutejs/linked-providers";
 import {
-  AzureDevOpsApiError,
   getAzureDevOpsRepository,
   listAzureDevOpsRepositoriesForUser,
   type AzureDevOpsRepository,
@@ -32,22 +28,6 @@ export type AzureDevOpsUserRepository = AzureDevOpsRepository & {
 
 export class AzureDevOpsUserCredentialUnavailableError extends GitIngestionError {}
 
-const failureFor = (error: unknown): LinkedProviderCredentialFailureReport => {
-  if (error instanceof AzureDevOpsApiError) {
-    if (error.status === 401)
-      return { code: "unauthorized", message: error.message };
-    if (error.status === 403)
-      return { code: "insufficient_scope", message: error.message };
-    if (error.status === 429)
-      return { code: "rate_limited", message: error.message };
-  }
-
-  return {
-    code: "provider_error",
-    message: error instanceof Error ? error.message : String(error),
-  };
-};
-
 const withAccount = (
   repository: AzureDevOpsRepository,
   linkedAccountId: string,
@@ -64,9 +44,9 @@ export const createAzureDevOpsUserClient = (options: {
   minTokenValidityMs?: number;
 }) => {
   const identities = createLinkedIdentities({
+    fetch: options.fetch,
     connectorProvider: options.connectorProvider ?? "azure-devops",
     credentials: options.credentials,
-    failureFor,
     /* An Entra access token lives an hour -- short enough that a large clone
      * can outlast one -- so a generous validity window is asked for rather
      * than the usual minute. */
@@ -74,27 +54,18 @@ export const createAzureDevOpsUserClient = (options: {
     unavailable: (message) =>
       new AzureDevOpsUserCredentialUnavailableError(message),
   });
-  const rest = options.fetch ? { fetch: options.fetch } : {};
-
-  /** The owner's access token. Azure DevOps takes it as a bearer header for
-   *  a clone rather than as a Basic password, which is why callers ask for
-   *  the token rather than a username/token pair.
-   *
-   *  Naming an account picks that authorization; without one the most recent
-   *  is used, which is all a caller who stored no account can ask for. */
-  const getAccessToken = (ownerRef: string, externalAccountId?: string) =>
-    identities.withToken(
-      ownerRef,
-      async (accessToken) => accessToken,
-      externalAccountId,
-    );
+  const rest = {};
 
   const listForOne = (ownerRef: string, externalAccountId?: string) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
+      async (accessToken, credential, request) =>
         (
-          await listAzureDevOpsRepositoriesForUser({ accessToken, ...rest })
+          await listAzureDevOpsRepositoriesForUser({
+            accessToken,
+            ...rest,
+            fetch: request,
+          })
         ).map((repository) =>
           withAccount(repository, credential.externalAccountId),
         ),
@@ -113,12 +84,13 @@ export const createAzureDevOpsUserClient = (options: {
   ) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
+      async (accessToken, credential, request) =>
         withAccount(
           await getAzureDevOpsRepository({
             accessToken,
             fullName: input.fullName,
             ...rest,
+            fetch: request,
           }),
           credential.externalAccountId,
         ),
@@ -140,5 +112,5 @@ export const createAzureDevOpsUserClient = (options: {
           getForOne(ref, input, accountId),
         );
 
-  return { getAccessToken, getRepository, listRepositories };
+  return { getRepository, listRepositories };
 };

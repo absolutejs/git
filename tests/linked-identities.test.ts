@@ -67,6 +67,7 @@ const twoAccounts = (connectorProvider: string, accounts: string[]) => {
   return {
     asked,
     resolver: {
+      mode: "synthetic" as const,
       getAccessToken: async (credential) => ({
         accessToken: `token-${credential.externalAccountId}`,
         grantedScopes: [],

@@ -35,6 +35,7 @@ const credential: ResolvedLinkedProviderCredential = {
 
 const resolver = (reports: LinkedProviderCredentialFailureReport[] = []) =>
   ({
+    mode: "synthetic" as const,
     getAccessToken: async () => ({
       accessToken: "glpat_token",
       grantedScopes: ["read_api"],
@@ -203,24 +204,14 @@ describe("createGitLabUserClient", () => {
     expect(repository.private).toBe(false);
   });
 
-  test("hands back the owner's token for a clone", async () => {
+  test("keeps linked tokens private", async () => {
     const client = createGitLabUserClient({
       credentials: resolver(),
       fetch: async () => new Response("{}"),
     });
 
-    expect(await client.getAccessToken("user-1")).toBe("glpat_token");
-  });
-
-  test("refuses a token for an owner who has not linked GitLab", () => {
-    const client = createGitLabUserClient({
-      credentials: resolver(),
-      fetch: async () => new Response("{}"),
-    });
-
-    expect(client.getAccessToken("user-2")).rejects.toBeInstanceOf(
-      GitLabUserCredentialUnavailableError,
-    );
+    expect("getAccessToken" in client).toBe(false);
+    expect("getCloneCredential" in client).toBe(false);
   });
 
   test("fetches one project by its full path", async () => {

@@ -1,9 +1,5 @@
-import type {
-  LinkedProviderCredentialFailureReport,
-  LinkedProviderCredentialResolver,
-} from "@absolutejs/linked-providers";
+import type { LinkedProviderCredentialResolver } from "@absolutejs/linked-providers";
 import {
-  BitbucketApiError,
   getBitbucketRepository,
   listBitbucketRepositoriesForUser,
   type BitbucketRepository,
@@ -32,22 +28,6 @@ export type BitbucketUserRepository = BitbucketRepository & {
 
 export class BitbucketUserCredentialUnavailableError extends GitIngestionError {}
 
-const failureFor = (error: unknown): LinkedProviderCredentialFailureReport => {
-  if (error instanceof BitbucketApiError) {
-    if (error.status === 401)
-      return { code: "unauthorized", message: error.message };
-    if (error.status === 403)
-      return { code: "insufficient_scope", message: error.message };
-    if (error.status === 429)
-      return { code: "rate_limited", message: error.message };
-  }
-
-  return {
-    code: "provider_error",
-    message: error instanceof Error ? error.message : String(error),
-  };
-};
-
 const withAccount = (
   repository: BitbucketRepository,
   linkedAccountId: string,
@@ -70,37 +50,29 @@ export const createBitbucketUserClient = (options: {
   minTokenValidityMs?: number;
 }) => {
   const identities = createLinkedIdentities({
+    fetch: options.fetch,
     connectorProvider: "bitbucket",
     credentials: options.credentials,
-    failureFor,
     minTokenValidityMs: options.minTokenValidityMs ?? 60_000,
     unavailable: (message) =>
       new BitbucketUserCredentialUnavailableError(message),
   });
   const rest = {
     ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
-    ...(options.fetch ? { fetch: options.fetch } : {}),
   };
-
-  /** The owner's Bitbucket access token, refreshed when it is close to
-   *  expiring. Cloning a private repository needs the raw token as a
-   *  Basic-auth password, with `x-token-auth` as the username.
-   *
-   *  Naming an account picks that authorization; without one the most recent
-   *  is used, which is all a caller who stored no account can ask for. */
-  const getAccessToken = (ownerRef: string, externalAccountId?: string) =>
-    identities.withToken(
-      ownerRef,
-      async (accessToken) => accessToken,
-      externalAccountId,
-    );
 
   const listForOne = (ownerRef: string, externalAccountId?: string) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
-        (await listBitbucketRepositoriesForUser({ accessToken, ...rest })).map(
-          (repository) => withAccount(repository, credential.externalAccountId),
+      async (accessToken, credential, request) =>
+        (
+          await listBitbucketRepositoriesForUser({
+            accessToken,
+            ...rest,
+            fetch: request,
+          })
+        ).map((repository) =>
+          withAccount(repository, credential.externalAccountId),
         ),
       externalAccountId,
     );
@@ -117,12 +89,13 @@ export const createBitbucketUserClient = (options: {
   ) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
+      async (accessToken, credential, request) =>
         withAccount(
           await getBitbucketRepository({
             accessToken,
             fullName: input.fullName,
             ...rest,
+            fetch: request,
           }),
           credential.externalAccountId,
         ),
@@ -144,5 +117,5 @@ export const createBitbucketUserClient = (options: {
           getForOne(ref, input, accountId),
         );
 
-  return { getAccessToken, getRepository, listRepositories };
+  return { getRepository, listRepositories };
 };

@@ -1,5 +1,5 @@
+import { linkedRequest, type LinkedFetch } from "./linked-request";
 import type {
-  LinkedProviderCredentialFailureReport,
   LinkedProviderCredentialResolver,
   ResolvedLinkedProviderCredential,
 } from "@absolutejs/linked-providers";
@@ -35,9 +35,9 @@ export type LinkedListing<Item> = {
 };
 
 type Options = {
+  fetch?: LinkedFetch;
   connectorProvider: string;
   credentials: LinkedProviderCredentialResolver;
-  failureFor: (error: unknown) => LinkedProviderCredentialFailureReport;
   minTokenValidityMs: number;
   /** Names the host in the errors a customer may read, and is what a caller
    *  catches to tell "never connected" apart from "the call failed". */
@@ -65,30 +65,22 @@ export const createLinkedIdentities = (options: Options) => {
     return credential;
   };
 
-  const withToken = async <Result>(
+  const withToken = <Result>(
     ownerRef: string,
     operation: (
-      accessToken: string,
+      marker: string,
       credential: ResolvedLinkedProviderCredential,
+      request: LinkedFetch,
     ) => Promise<Result>,
     externalAccountId?: string,
-  ) => {
-    const credential = await credentialFor(ownerRef, externalAccountId);
-    try {
-      const lease = await options.credentials.getAccessToken(credential, {
-        minValidityMs: options.minTokenValidityMs,
-      });
-
-      return await operation(lease.accessToken, credential);
-    } catch (error) {
-      await options.credentials.reportFailure(
-        credential,
-        options.failureFor(error),
-      );
-      throw error;
-    }
-  };
-
+  ) =>
+    linkedRequest(
+      options.credentials,
+      () => credentialFor(ownerRef, externalAccountId),
+      options.minTokenValidityMs ?? 60000,
+      options.fetch,
+      operation,
+    );
   /** Every account this customer has linked on this host, or nothing from a
    *  resolver that keeps one credential and lists no bindings. */
   const accounts = async (ownerRef: string) =>

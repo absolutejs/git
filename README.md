@@ -97,3 +97,9 @@ const checker = createHealthChecker({ checks: createGitHealthChecks() });
 A provider's 404 or 422 is an answer about the request, not the provider, and
 counts as working. Messages name providers, steps and outcome kinds only: never
 a repository, ref, token or git's own output.
+
+## Migrating linked accounts
+
+Supply a trusted ScopedLinkedResolver from @absolutejs/linked-providers 0.1 for each tenant, owner, grant, binding, external account and purpose. Set exact scopes and a lease ceiling longer than the requested minimum validity. Recheck permissions on every lease. Stop old workers and adopt existing accounts offline through reviewLinkedAccount. Reauthorize any uncertain account. Pending rotations require reviewed recovery. Only offline test doubles may specify mode "synthetic".
+
+Linked user clients no longer expose getAccessToken or getCloneCredential. Every linked REST call requires a new scoped lease and rejects redirects. Construct clients only with trusted provider origins and server-owned transports. Keep clone credentials in a separate trusted broker. Application credentials are unchanged.

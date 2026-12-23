@@ -1,5 +1,5 @@
+import { linkedRequest, type LinkedFetch } from "./linked-request";
 import type {
-  LinkedProviderCredentialFailureReport,
   LinkedProviderCredentialResolver,
   ResolvedLinkedProviderCredential,
 } from "@absolutejs/linked-providers";
@@ -9,7 +9,6 @@ import {
   createGitHubPullRequest,
   createGitHubRepository,
   getGitHubUser,
-  GitHubApiError,
   listGitHubAppInstallationsForUser,
   listGitHubAppRepositoriesForUser,
   type GitHubAppRepository,
@@ -44,22 +43,6 @@ export type GitHubAppUserRepository = GitHubAppRepository & {
 };
 
 export class GitHubUserCredentialUnavailableError extends GitIngestionError {}
-
-const failureFor = (error: unknown): LinkedProviderCredentialFailureReport => {
-  if (error instanceof GitHubApiError) {
-    if (error.status === 401)
-      return { code: "unauthorized", message: error.message };
-    if (error.status === 403)
-      return { code: "insufficient_scope", message: error.message };
-    if (error.status === 429)
-      return { code: "rate_limited", message: error.message };
-  }
-
-  return {
-    code: "provider_error",
-    message: error instanceof Error ? error.message : String(error),
-  };
-};
 
 export const createGitHubAppUserClient = (options: {
   credentials: LinkedProviderCredentialResolver;
@@ -101,40 +84,35 @@ export const createGitHubAppUserClient = (options: {
     return bindings.filter((binding) => binding.connectorProvider === "github");
   };
 
-  const withToken = async <Result>(
+  const withToken = <Result>(
     ownerRef: string,
     operation: (
-      accessToken: string,
+      marker: string,
       credential: ResolvedLinkedProviderCredential,
+      request: LinkedFetch,
     ) => Promise<Result>,
     bindingId?: string,
-  ) => {
-    const credential = await credentialFor(ownerRef, bindingId);
-    try {
-      const lease = await options.credentials.getAccessToken(credential, {
-        minValidityMs: options.minTokenValidityMs ?? 60_000,
-      });
-
-      return await operation(lease.accessToken, credential);
-    } catch (error) {
-      await options.credentials.reportFailure(credential, failureFor(error));
-      throw error;
-    }
-  };
-
+  ) =>
+    linkedRequest(
+      options.credentials,
+      () => credentialFor(ownerRef, bindingId),
+      options.minTokenValidityMs ?? 60000,
+      options.fetch,
+      operation,
+    );
   const forOneIdentity = (ownerRef: string, bindingId?: string) =>
     withToken(
       ownerRef,
-      async (userAccessToken, credential) => {
+      async (userAccessToken, credential, request) => {
         const installations = await listGitHubAppInstallationsForUser({
-          ...(options.fetch ? { fetch: options.fetch } : {}),
+          fetch: request,
           userAccessToken,
         });
         const repositories = await Promise.all(
           installations.map(async (installation) =>
             (
               await listGitHubAppRepositoriesForUser({
-                ...(options.fetch ? { fetch: options.fetch } : {}),
+                fetch: request,
                 installationId: installation.id,
                 userAccessToken,
               })
@@ -224,9 +202,9 @@ export const createGitHubAppUserClient = (options: {
   ) =>
     withToken(
       ownerRef,
-      async (userAccessToken) => {
+      async (userAccessToken, _credential, request) => {
         const installations = await listGitHubAppInstallationsForUser({
-          ...(options.fetch ? { fetch: options.fetch } : {}),
+          fetch: request,
           userAccessToken,
         });
         const installation = installations.find(
@@ -237,7 +215,7 @@ export const createGitHubAppUserClient = (options: {
             "GitHub installation is not accessible to this user",
           );
         const repositories = await listGitHubAppRepositoriesForUser({
-          ...(options.fetch ? { fetch: options.fetch } : {}),
+          fetch: request,
           installationId: installation.id,
           userAccessToken,
         });
@@ -296,10 +274,10 @@ export const createGitHubAppUserClient = (options: {
       "fetch" | "token"
     >,
   ) =>
-    withToken(ownerRef, (token) =>
+    withToken(ownerRef, (token, _credential, request) =>
       reviewGitHubPullRequest({
         ...review,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
+        fetch: request,
         token,
       }),
     );
@@ -314,10 +292,10 @@ export const createGitHubAppUserClient = (options: {
       "fetch" | "installationToken"
     >,
   ) =>
-    withToken(ownerRef, (token) =>
+    withToken(ownerRef, (token, _credential, request) =>
       createGitHubPullRequest({
         ...pullRequest,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
+        fetch: request,
         installationToken: token,
       }),
     );
@@ -347,13 +325,12 @@ export const createGitHubAppUserClient = (options: {
           (entry) => entry.externalAccountId === input.externalAccountId,
         )
       : undefined;
-    const fetchOption = options.fetch ? { fetch: options.fetch } : {};
 
     return withToken(
       ownerRef,
-      async (userAccessToken, credential) => {
+      async (userAccessToken, credential, request) => {
         const installations = await listGitHubAppInstallationsForUser({
-          ...fetchOption,
+          fetch: request,
           userAccessToken,
         });
         const installation = installations.find(
@@ -363,9 +340,9 @@ export const createGitHubAppUserClient = (options: {
           throw new GitIngestionError(
             "That GitHub account is not reachable through this identity",
           );
-        const user = await getGitHubUser({ ...fetchOption, userAccessToken });
+        const user = await getGitHubUser({ fetch: request, userAccessToken });
         const created = await createGitHubRepository({
-          ...fetchOption,
+          fetch: request,
           name: input.name,
           owner: {
             kind:
@@ -379,7 +356,7 @@ export const createGitHubAppUserClient = (options: {
           userAccessToken,
         });
         const visible = await listGitHubAppRepositoriesForUser({
-          ...fetchOption,
+          fetch: request,
           installationId: installation.id,
           userAccessToken,
         });

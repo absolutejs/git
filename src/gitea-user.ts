@@ -1,11 +1,6 @@
-import type {
-  LinkedProviderCredentialFailureReport,
-  LinkedProviderCredentialResolver,
-} from "@absolutejs/linked-providers";
+import type { LinkedProviderCredentialResolver } from "@absolutejs/linked-providers";
 import {
-  GiteaApiError,
   getGiteaRepository,
-  getGiteaUser,
   listGiteaRepositoriesForUser,
   type GiteaRepository,
 } from "./gitea";
@@ -31,22 +26,6 @@ export type GiteaUserRepository = GiteaRepository & {
 };
 
 export class GiteaUserCredentialUnavailableError extends GitIngestionError {}
-
-const failureFor = (error: unknown): LinkedProviderCredentialFailureReport => {
-  if (error instanceof GiteaApiError) {
-    if (error.status === 401)
-      return { code: "unauthorized", message: error.message };
-    if (error.status === 403)
-      return { code: "insufficient_scope", message: error.message };
-    if (error.status === 429)
-      return { code: "rate_limited", message: error.message };
-  }
-
-  return {
-    code: "provider_error",
-    message: error instanceof Error ? error.message : String(error),
-  };
-};
 
 const withAccount = (
   repository: GiteaRepository,
@@ -77,47 +56,28 @@ export const createGiteaUserClient = (options: {
   minTokenValidityMs?: number;
 }) => {
   const identities = createLinkedIdentities({
+    fetch: options.fetch,
     connectorProvider: options.connectorProvider ?? "gitea",
     credentials: options.credentials,
-    failureFor,
     minTokenValidityMs: options.minTokenValidityMs ?? 60_000,
     unavailable: (message) => new GiteaUserCredentialUnavailableError(message),
   });
   const rest = {
     baseUrl: options.baseUrl,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
   };
-
-  /** The owner's access token, refreshed when it is close to expiring.
-   *
-   *  Naming an account picks that authorization; without one the most recent
-   *  is used, which is all a caller who stored no account can ask for. */
-  const getAccessToken = (ownerRef: string, externalAccountId?: string) =>
-    identities.withToken(
-      ownerRef,
-      async (accessToken) => accessToken,
-      externalAccountId,
-    );
-
-  /** The token and the login that has to accompany it: Gitea authenticates a
-   *  clone with the account's own username beside the token, so neither half
-   *  is enough alone. */
-  const getCloneCredential = (ownerRef: string, externalAccountId?: string) =>
-    identities.withToken(
-      ownerRef,
-      async (accessToken) => ({
-        token: accessToken,
-        username: (await getGiteaUser({ accessToken, ...rest })).login,
-      }),
-      externalAccountId,
-    );
 
   const listForOne = (ownerRef: string, externalAccountId?: string) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
-        (await listGiteaRepositoriesForUser({ accessToken, ...rest })).map(
-          (repository) => withAccount(repository, credential.externalAccountId),
+      async (accessToken, credential, request) =>
+        (
+          await listGiteaRepositoriesForUser({
+            accessToken,
+            ...rest,
+            fetch: request,
+          })
+        ).map((repository) =>
+          withAccount(repository, credential.externalAccountId),
         ),
       externalAccountId,
     );
@@ -134,12 +94,13 @@ export const createGiteaUserClient = (options: {
   ) =>
     identities.withToken(
       ownerRef,
-      async (accessToken, credential) =>
+      async (accessToken, credential, request) =>
         withAccount(
           await getGiteaRepository({
             accessToken,
             fullName: input.fullName,
             ...rest,
+            fetch: request,
           }),
           credential.externalAccountId,
         ),
@@ -162,8 +123,6 @@ export const createGiteaUserClient = (options: {
         );
 
   return {
-    getAccessToken,
-    getCloneCredential,
     getRepository,
     listRepositories,
   };

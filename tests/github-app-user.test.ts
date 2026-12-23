@@ -35,6 +35,7 @@ const credential: ResolvedLinkedProviderCredential = {
 
 const resolver = (reports: LinkedProviderCredentialFailureReport[] = []) =>
   ({
+    mode: "synthetic" as const,
     getAccessToken: async () => ({
       accessToken: "ghu_token",
       grantedScopes: [],
@@ -198,9 +199,7 @@ describe("GitHub App user client", () => {
     await expect(client.listRepositories("user-1")).rejects.toThrow(
       "GitHub status 401",
     );
-    expect(reports).toEqual([
-      { code: "unauthorized", message: expect.stringContaining("401") },
-    ]);
+    expect(reports).toEqual([{ code: "unauthorized" }]);
   });
 
   test("lists across every linked GitHub identity, not just the first", async () => {
@@ -218,6 +217,7 @@ describe("GitHub App user client", () => {
       ghu_b: { account: "alexkahndev", id: 22 },
     };
     const many: LinkedProviderCredentialResolver = {
+      mode: "synthetic" as const,
       getAccessToken: async (used: ResolvedLinkedProviderCredential) => ({
         accessToken: tokens[used.bindingId] ?? "ghu_none",
         grantedScopes: [],
@@ -340,7 +340,12 @@ describe("createRepository", () => {
       const url = String(input);
       options.seen.push(`${init?.method ?? "GET"} ${url}`);
       if (url === "https://api.github.com/user")
-        return Response.json({ email: null, id: 9, login: "octocat", name: null });
+        return Response.json({
+          email: null,
+          id: 9,
+          login: "octocat",
+          name: null,
+        });
       if (url.includes("/orgs/absolutejs/repos") && init?.method === "POST")
         return Response.json(
           {

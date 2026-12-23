@@ -38,6 +38,7 @@ const resolver = (
   connectorProvider = "gitea",
 ) =>
   ({
+    mode: "synthetic" as const,
     getAccessToken: async () => ({
       accessToken: "gta_token",
       grantedScopes: ["read:repository"],
@@ -130,23 +131,13 @@ describe("createGiteaUserClient", () => {
     expect(entry?.defaultBranch).toBeNull();
   });
 
-  test("pairs the token with the login a clone needs beside it", async () => {
-    // Gitea authenticates a clone with the account's own username, so the
-    // token alone is not a credential.
+  test("keeps linked tokens private", async () => {
     const client = createGiteaUserClient({
       ...base,
       credentials: resolver(),
-      fetch: async (input) => {
-        expect(String(input)).toBe("https://git.acme.test/api/v1/user");
-
-        return page({ id: 11, login: "alex" });
-      },
     });
-
-    expect(await client.getCloneCredential("user-1")).toEqual({
-      token: "gta_token",
-      username: "alex",
-    });
+    expect("getAccessToken" in client).toBe(false);
+    expect("getCloneCredential" in client).toBe(false);
   });
 
   test("files each instance's credential under its own provider", async () => {
@@ -184,7 +175,6 @@ describe("createGiteaUserClient", () => {
     expect(reports).toEqual([
       {
         code: "unauthorized",
-        message: "Gitea repository listing failed with Gitea status 401",
       },
     ]);
   });
@@ -223,4 +213,29 @@ describe("createGiteaUserClient", () => {
 
     expect(seen[0]).toStartWith("https://codeberg.org/api/v1/user/repos");
   });
+});
+
+test("page two needs a fresh lease and stops on revocation", async () => {
+  const credentials = resolver();
+  let pages = 0,
+    leases = 0;
+  const client = createGiteaUserClient({
+    ...base,
+    credentials: {
+      ...credentials,
+      getAccessToken: async () => {
+        if (++leases > 1) throw Error("revoked");
+        return { accessToken: "fixture", grantedScopes: ["read:repository"] };
+      },
+    },
+    fetch: async () => {
+      pages++;
+      return page(
+        Array.from({ length: 50 }, (_, i) => repository(i + 1, "r" + i, true)),
+      );
+    },
+  });
+  await expect(listing(client, "user-1")).rejects.toThrow();
+  expect(pages).toBe(1);
+  expect(leases).toBe(2);
 });

@@ -6,6 +6,23 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Require fresh linked authorization per HTTP request and remove user token getters",
+					"symbols": [
+						"createGitHubAppUserClient",
+						"createGitLabUserClient",
+						"createGiteaUserClient",
+						"createBitbucketUserClient",
+						"createAzureDevOpsUserClient"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.32.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "assertGitRevisionAuthorized's emitted return type lists the same members in a different order (rebuilt with current TypeScript and typebox); nothing about it changed.",
 					"symbols": [
 						"assertGitRevisionAuthorized"

@@ -35,6 +35,7 @@ const credential: ResolvedLinkedProviderCredential = {
 
 const resolver = (reports: LinkedProviderCredentialFailureReport[] = []) =>
   ({
+    mode: "synthetic" as const,
     getAccessToken: async () => ({
       accessToken: "entra_token",
       grantedScopes: ["vso.code"],
@@ -216,14 +217,13 @@ describe("createAzureDevOpsUserClient", () => {
     expect(reports[0]?.code).toBe("unauthorized");
   });
 
-  test("refuses a token for an owner who has not linked Azure DevOps", () => {
+  test("keeps linked tokens private", () => {
     const client = createAzureDevOpsUserClient({
       credentials: resolver(),
       fetch: host([]),
     });
 
-    expect(client.getAccessToken("user-2")).rejects.toBeInstanceOf(
-      AzureDevOpsUserCredentialUnavailableError,
-    );
+    expect("getAccessToken" in client).toBe(false);
+    expect("getCloneCredential" in client).toBe(false);
   });
 });
