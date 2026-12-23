@@ -5,6 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Submit GitHub issues once under a host claim and verify exact provider evidence independently.",
+					"symbols": [
+						"createGitHubIssueReceiver",
+						"GitHubIssueOperation",
+						"GitHubIssueReceiverOptions",
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.32.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Require fresh linked authorization per HTTP request and remove user token getters",
 					"symbols": [

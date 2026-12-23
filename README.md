@@ -103,3 +103,20 @@ a repository, ref, token or git's own output.
 Supply a trusted ScopedLinkedResolver from @absolutejs/linked-providers 0.1 for each tenant, owner, grant, binding, external account and purpose. Set exact scopes and a lease ceiling longer than the requested minimum validity. Recheck permissions on every lease. Stop old workers and adopt existing accounts offline through reviewLinkedAccount. Reauthorize any uncertain account. Pending rotations require reviewed recovery. Only offline test doubles may specify mode "synthetic".
 
 Linked user clients no longer expose getAccessToken or getCloneCredential. Every linked REST call requires a new scoped lease and rejects redirects. Construct clients only with trusted provider origins and server-owned transports. Keep clone credentials in a separate trusted broker. Application credentials are unchanged.
+
+### GitHub issue evidence
+
+Use createGitHubIssueReceiver from @absolutejs/git/github-app inside a
+single protected Queue dispatch. Bind request(operation) to an immutable
+approved repository name and numeric ID, app bot author ID, title and body.
+Use a current repository-scoped installation lease per HTTP call. Supply
+durable insert-only references (Queue's PostgreSQL receiver supports this).
+The operation is an opaque 64-character lowercase hex identifier. It is
+public in an HTML comment appended to the issue body.
+
+Call submit once inside the authorized handler. Use lookup for independent
+verification. If a response is lost, review the exact issue and record its
+verified numeric ID and number as ID:number for that operation. Missing,
+edited, redirected or mismatched issues remain unknown. Neither a missing
+search hit nor an HTTP error establishes no effect. Never retry submission
+on that basis. This adapter does not provide its own dispatch claim.

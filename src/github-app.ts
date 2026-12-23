@@ -1453,3 +1453,164 @@ export const getGitHubPullRequestReadiness = async (options: {
         : null,
   };
 };
+
+export type GitHubIssueOperation = {
+  repositoryFullName: string;
+  repositoryId: number;
+  authorId: number;
+  title: string;
+  body: string;
+};
+export type GitHubIssueReceiverOptions = {
+  /** Resolve the exact approved input, never a mutable draft. */
+  request: (operation: string) => Promise<GitHubIssueOperation>;
+  lease: (
+    operation: string,
+    method: "GET" | "POST",
+  ) => Promise<{ installationToken: string; expiresAt: number }>;
+  references: {
+    remember(operation: string, reference: string): Promise<void>;
+    read(operation: string): Promise<string | null>;
+  };
+  fetch?: Fetch;
+};
+function ensureIssue(condition: unknown): asserts condition {
+  if (!condition) throw Error("GitHub issue evidence unavailable");
+}
+const issueInteger = (v: number) => Number.isSafeInteger(v) && v > 0;
+/** For use inside a single durably claimed dispatch. Never retries creation. */
+export function createGitHubIssueReceiver({
+  request,
+  lease,
+  references,
+  fetch: transport,
+}: GitHubIssueReceiverOptions) {
+  const call = providerFetch("github", transport);
+  async function prepared(operation: string, signal?: AbortSignal) {
+    ensureIssue(/^[a-f0-9]{64}$/.test(operation));
+    const {
+      repositoryFullName: name,
+      repositoryId,
+      authorId,
+      title,
+      body,
+    } = structuredClone(await request(operation));
+    ensureIssue(
+      typeof name === "string" &&
+        name.length <= 200 &&
+        !name.split("/").some((p) => p === "." || p === "..") &&
+        issueInteger(repositoryId) &&
+        issueInteger(authorId) &&
+        typeof title === "string" &&
+        title.trim() &&
+        title.length <= 256 &&
+        typeof body === "string" &&
+        Buffer.byteLength(body) <= 60000 &&
+        !body.includes("absolutejs-operation:"),
+    );
+    const url = "https://api.github.com/repos/" + repositoryPath(name);
+    const content =
+      body + "\n\n<!-- absolutejs-operation:" + operation + " -->";
+    async function api(path: string, post = false) {
+      const method = post ? "POST" : "GET";
+      const { installationToken, expiresAt } = await lease(operation, method);
+      const ms = Math.min(15000, expiresAt - Date.now());
+      ensureIssue(
+        Number.isSafeInteger(expiresAt) &&
+          ms > 0 &&
+          typeof installationToken === "string" &&
+          installationToken.trim(),
+      );
+      const timeout = AbortSignal.timeout(ms);
+      const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      stop.throwIfAborted();
+      const r = await call(url + path, {
+        redirect: "error",
+        method,
+        signal: stop,
+        headers: {
+          ...githubHeaders(installationToken),
+          "content-type": "application/json",
+        },
+        ...(post ? { body: JSON.stringify({ title, body: content }) } : {}),
+      });
+      const reader = r.body?.getReader();
+      try {
+        ensureIssue(
+          r.status === (post ? 201 : 200) &&
+            !r.redirected &&
+            reader &&
+            Number(r.headers.get("content-length") ?? 0) <= 524288,
+        );
+        const parts: Uint8Array[] = [];
+        let n = 0;
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          n += chunk.value.length;
+          ensureIssue(n <= 524288 && parts.length < 8192);
+          parts.push(chunk.value);
+        }
+        stop.throwIfAborted();
+        return JSON.parse(
+          new TextDecoder("utf-8", { fatal: true }).decode(
+            Buffer.concat(parts),
+          ),
+        );
+      } finally {
+        void reader?.cancel().catch(() => {});
+      }
+    }
+    const repo = await api("");
+    ensureIssue(repo.id === repositoryId && repo.full_name === name);
+    return async (ref?: string) => {
+      if (ref !== undefined)
+        ensureIssue(/^[1-9]\d{0,15}:[1-9]\d{0,15}$/.test(ref));
+      const row = await api(
+        "/issues" + (ref === undefined ? "" : "/" + ref.split(":")[1]),
+        ref === undefined,
+      );
+      ensureIssue(
+        issueInteger(row.id) &&
+          issueInteger(row.number) &&
+          !("pull_request" in row) &&
+          row.repository_url === url &&
+          row.url === url + "/issues/" + row.number &&
+          row.user?.id === authorId &&
+          row.title === title &&
+          row.body === content,
+      );
+      const evidence = String(row.id) + ":" + row.number;
+      ensureIssue(ref === undefined || ref === evidence);
+      return evidence;
+    };
+  }
+  return {
+    async submit(operation: string, signal: AbortSignal) {
+      try {
+        ensureIssue((await references.read(operation)) === null);
+        const send = await prepared(operation, signal);
+        const ref = await send();
+        await references.remember(operation, ref);
+      } catch {
+        throw Error("GitHub issue outcome requires verification");
+      }
+    },
+    async lookup(operation: string) {
+      try {
+        const ref = await references.read(operation);
+        if (ref !== null) {
+          const verify = await prepared(operation);
+          return {
+            operation,
+            status: "confirmed" as const,
+            evidence: await verify(ref),
+          };
+        }
+      } catch {
+        /* No provider payload or credential may leave this boundary. */
+      }
+      return { operation, status: "unknown" as const };
+    },
+  };
+}
