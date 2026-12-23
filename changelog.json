@@ -6,6 +6,21 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Recheck exact approved input after credential acquisition and distinguish dispatch from reconciliation.",
+					"symbols": [
+						"createGitHubIssueReceiver",
+						"GitHubIssueReceiverOptions",
+						"manifest"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.32.2"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Submit GitHub issues once under a host claim and verify exact provider evidence independently.",
 					"symbols": [
 						"createGitHubIssueReceiver",

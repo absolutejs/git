@@ -120,3 +120,13 @@ verified numeric ID and number as ID:number for that operation. Missing,
 edited, redirected or mismatched issues remain unknown. Neither a missing
 search hit nor an HTTP error establishes no effect. Never retry submission
 on that basis. This adapter does not provide its own dispatch claim.
+
+### Request approval at dispatch
+
+From 0.32.2 request(operation, purpose) runs at preparation and again after
+each credential lookup. Provide Queue's managed request callback to enforce
+live access and one-time dispatch. Only the dispatch purpose can authorize
+the POST. Reconcile is strictly for GET requests and remains subject to
+separate permission. Existing callbacks must allow repeated reads and
+return the identical approved request. Never consume a write grant on
+prepare or reconcile. A timeout after dispatch needs operator review.

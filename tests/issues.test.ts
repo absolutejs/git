@@ -103,3 +103,41 @@ test("lost creation requires independently supplied ID, no retry", async () => {
   await expect(submit(key, new AbortController().signal)).rejects.toThrow();
   expect(c.writes).toBe(1);
 });
+test("approval loss or a changed request during credential lookup stops creation", async () => {
+  for (const changed of [true, false]) {
+    let posts = 0,
+      allowed = true;
+    const g = createGitHubIssueReceiver({
+      request: async (_, purpose) => {
+        if (!allowed && !changed) throw Error("revoked");
+        if (!allowed) expect(purpose).toBe("dispatch");
+        return {
+          repositoryFullName: "org/repo",
+          repositoryId: 1,
+          authorId: 2,
+          title: allowed ? "title" : "other",
+          body: "body",
+        };
+      },
+      references: {
+        async read() {
+          return null;
+        },
+        async remember() {},
+      },
+      lease: async (_, method) => {
+        if (method === "POST") allowed = false;
+        return { installationToken: "mock", expiresAt: Date.now() + 5000 };
+      },
+      fetch: async (_, i) => {
+        if (i?.method === "POST") posts++;
+        return Response.json({ id: 1, full_name: "org/repo" });
+      },
+    });
+    await expect(g.submit(key, new AbortController().signal)).rejects.toThrow(
+      "requires verification",
+    );
+    expect(allowed).toBe(false);
+    expect(posts).toBe(0);
+  }
+});

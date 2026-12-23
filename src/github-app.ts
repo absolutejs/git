@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { providerFetch } from "./providerFetch";
 import { createPrivateKey, sign } from "node:crypto";
 import {
@@ -1463,7 +1464,10 @@ export type GitHubIssueOperation = {
 };
 export type GitHubIssueReceiverOptions = {
   /** Resolve the exact approved input, never a mutable draft. */
-  request: (operation: string) => Promise<GitHubIssueOperation>;
+  request: (
+    operation: string,
+    purpose: "prepare" | "dispatch" | "reconcile",
+  ) => Promise<GitHubIssueOperation>;
   lease: (
     operation: string,
     method: "GET" | "POST",
@@ -1488,13 +1492,15 @@ export function createGitHubIssueReceiver({
   const call = providerFetch("github", transport);
   async function prepared(operation: string, signal?: AbortSignal) {
     ensureIssue(/^[a-f0-9]{64}$/.test(operation));
+    const purpose = signal ? "prepare" : "reconcile";
+    const approved = structuredClone(await request(operation, purpose));
     const {
       repositoryFullName: name,
       repositoryId,
       authorId,
       title,
       body,
-    } = structuredClone(await request(operation));
+    } = approved;
     ensureIssue(
       typeof name === "string" &&
         name.length <= 200 &&
@@ -1524,6 +1530,15 @@ export function createGitHubIssueReceiver({
       const timeout = AbortSignal.timeout(ms);
       const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       stop.throwIfAborted();
+      // A credential lookup or repository read can outlive the original approval.
+      ensureIssue(
+        isDeepStrictEqual(
+          approved,
+          await request(operation, post ? "dispatch" : purpose),
+        ),
+      );
+      stop.throwIfAborted();
+      ensureIssue(Date.now() < expiresAt);
       const r = await call(url + path, {
         redirect: "error",
         method,
@@ -1588,6 +1603,8 @@ export function createGitHubIssueReceiver({
   return {
     async submit(operation: string, signal: AbortSignal) {
       try {
+        ensureIssue(signal && typeof signal.throwIfAborted === "function");
+        signal.throwIfAborted();
         ensureIssue((await references.read(operation)) === null);
         const send = await prepared(operation, signal);
         const ref = await send();
