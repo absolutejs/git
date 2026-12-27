@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "security",
+					"summary": "A GitLab server other than gitlab.com now needs its own connectorProvider, so a gitlab.com credential is never resolved for, or sent to, another server. Without one the client refuses to be created.",
+					"symbols": [
+						"createGitLabUserClient"
+					]
+				}
+			],
+			"date": "2026-12-27",
+			"version": "0.33.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Recheck exact approved input after credential acquisition and distinguish dispatch from reconciliation.",
 					"symbols": [
