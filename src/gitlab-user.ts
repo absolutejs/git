@@ -44,13 +44,25 @@ export const createGitLabUserClient = (options: {
    *  is the same API at a different origin, which is most of why this is a
    *  parameter rather than a constant. */
   baseUrl?: string;
+  /** How this instance's credential is filed. Defaults to `gitlab`, which is
+   *  gitlab.com. Required with any other `baseUrl`: without it a customer's
+   *  gitlab.com token would be sent to that server. */
+  connectorProvider?: string;
   credentials: LinkedProviderCredentialResolver;
   fetch?: Fetch;
   minTokenValidityMs?: number;
 }) => {
+  if (
+    options.connectorProvider === undefined &&
+    options.baseUrl !== undefined &&
+    new URL(options.baseUrl).origin !== "https://gitlab.com"
+  )
+    throw new Error(
+      "A GitLab instance other than gitlab.com needs its own connectorProvider",
+    );
   const identities = createLinkedIdentities({
     fetch: options.fetch,
-    connectorProvider: "gitlab",
+    connectorProvider: options.connectorProvider ?? "gitlab",
     credentials: options.credentials,
     minTokenValidityMs: options.minTokenValidityMs ?? 60_000,
     unavailable: (message) => new GitLabUserCredentialUnavailableError(message),

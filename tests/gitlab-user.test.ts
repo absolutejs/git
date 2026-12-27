@@ -145,9 +145,18 @@ describe("createGitLabUserClient", () => {
 
   test("reads a self-managed instance from its own origin", async () => {
     const seen: string[] = [];
+    const asked: string[] = [];
     const client = createGitLabUserClient({
       baseUrl: "https://git.example.com/",
-      credentials: resolver(),
+      connectorProvider: "instance:acme",
+      credentials: {
+        ...resolver(),
+        resolveCredential: async ({ connectorProvider }) => {
+          asked.push(connectorProvider);
+
+          return { ...credential, connectorProvider };
+        },
+      },
       fetch: async (input) => {
         seen.push(String(input));
 
@@ -162,6 +171,22 @@ describe("createGitLabUserClient", () => {
     expect(seen[0]?.startsWith("https://git.example.com/api/v4/projects")).toBe(
       true,
     );
+    expect(new Set(asked)).toEqual(new Set(["instance:acme"]));
+  });
+
+  test("never offers a gitlab.com account to another server", () => {
+    expect(() =>
+      createGitLabUserClient({
+        baseUrl: "https://git.example.com",
+        credentials: resolver(),
+      }),
+    ).toThrow("needs its own connectorProvider");
+    expect(() =>
+      createGitLabUserClient({
+        baseUrl: "https://gitlab.com/",
+        credentials: resolver(),
+      }),
+    ).not.toThrow();
   });
 
   test("reports an unauthorized listing back to the resolver", async () => {
