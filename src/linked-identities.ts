@@ -55,7 +55,13 @@ export const createLinkedIdentities = (options: Options) => {
       purpose: "interactive_test",
       ...(externalAccountId ? { externalAccountId } : {}),
     });
-    if (!credential)
+    if (
+      !credential ||
+      credential.ownerRef !== ownerRef ||
+      credential.connectorProvider !== options.connectorProvider ||
+      (externalAccountId !== undefined &&
+        credential.externalAccountId !== externalAccountId)
+    )
       throw options.unavailable(
         externalAccountId
           ? `The linked ${options.connectorProvider} account ${externalAccountId} is unavailable`
@@ -124,7 +130,10 @@ export const createLinkedIdentities = (options: Options) => {
   ): Promise<LinkedListing<Item>> => {
     const linked = await accounts(ownerRef);
     if (linked.length <= 1)
-      return { repositories: await forOne(ownerRef), unreachable: [] };
+      return {
+        repositories: await forOne(ownerRef, linked[0]?.externalAccountId),
+        unreachable: [],
+      };
     const settled = await Promise.allSettled(
       linked.map(({ externalAccountId }) =>
         forOne(ownerRef, externalAccountId),
@@ -177,7 +186,8 @@ export const createLinkedIdentities = (options: Options) => {
     forOne: (ownerRef: string, externalAccountId?: string) => Promise<Item>,
   ) => {
     const linked = await accounts(ownerRef);
-    if (linked.length <= 1) return forOne(ownerRef);
+    if (linked.length <= 1)
+      return forOne(ownerRef, linked[0]?.externalAccountId);
     const settled = await Promise.allSettled(
       linked.map(({ externalAccountId }) =>
         forOne(ownerRef, externalAccountId),
