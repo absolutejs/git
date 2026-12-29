@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline git diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.33.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "security",
 					"summary": "A GitLab server other than gitlab.com now needs its own connectorProvider, so a gitlab.com credential is never resolved for, or sent to, another server. Without one the client refuses to be created.",
 					"symbols": [
