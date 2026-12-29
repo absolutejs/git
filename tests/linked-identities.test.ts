@@ -261,3 +261,32 @@ describe("listing across every linked account", () => {
     await expect(client.listRepositories("user-1")).rejects.toThrow();
   });
 });
+
+for (const key of [
+  "ownerRef",
+  "connectorProvider",
+  "externalAccountId",
+] as const) {
+  test(
+    "GitLab rejects mismatched " + key + " before the transport",
+    async () => {
+      let requests = 0;
+      const credentials = {
+        ...twoAccounts("gitlab", ["one"]).resolver,
+        resolveCredential: async () => ({
+          ...credentialFor("one", "gitlab"),
+          [key]: "different",
+        }),
+      };
+      const client = createGitLabUserClient({
+        credentials,
+        fetch: async () => {
+          requests++;
+          return Response.json([]);
+        },
+      });
+      await expect(client.listRepositories("user-1")).rejects.toThrow();
+      expect(requests).toBe(0);
+    },
+  );
+}

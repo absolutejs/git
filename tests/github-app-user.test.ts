@@ -432,3 +432,58 @@ describe("createRepository", () => {
     expect(seen.some((entry) => entry.startsWith("POST"))).toBe(false);
   });
 });
+
+test("GitHub lookup preserves the linked identity used for the selected repository", async () => {
+  const client = createGitHubAppUserClient({
+    credentials: resolver(),
+    fetch: githubFetch,
+  });
+  const repo = await client.getRepository("user-1", {
+    installationId: 11,
+    repositoryId: 23,
+  });
+  expect(repo).toHaveProperty("linkedAccountId", "octocat");
+});
+test("GitHub creation refuses a different selected account before any provider call", async () => {
+  let requests = 0;
+  const client = createGitHubAppUserClient({
+    credentials: resolver(),
+    fetch: async () => {
+      requests++;
+      return Response.json({ installations: [] });
+    },
+  });
+  await expect(
+    client.createRepository("user-1", {
+      externalAccountId: "unavailable",
+      installationId: 11,
+      name: "example",
+      private: true,
+    }),
+  ).rejects.toBeInstanceOf(GitHubUserCredentialUnavailableError);
+  expect(requests).toBe(0);
+});
+test("GitHub validates the returned binding even with one listed account", async () => {
+  let requests = 0;
+  const credentials = {
+    ...resolver(),
+    listBindings: async () => [
+      {
+        id: "selected",
+        connectorProvider: "github",
+        externalAccountId: "octocat",
+      },
+    ],
+  } as unknown as LinkedProviderCredentialResolver;
+  const client = createGitHubAppUserClient({
+    credentials,
+    fetch: async () => {
+      requests++;
+      return Response.json({ installations: [] });
+    },
+  });
+  await expect(client.listRepositories("user-1")).rejects.toBeInstanceOf(
+    GitHubUserCredentialUnavailableError,
+  );
+  expect(requests).toBe(0);
+});

@@ -56,7 +56,12 @@ export const createGitHubAppUserClient = (options: {
       purpose: "interactive_test",
       ...(bindingId ? { bindingId } : {}),
     });
-    if (!credential)
+    if (
+      !credential ||
+      credential.ownerRef !== ownerRef ||
+      credential.connectorProvider !== "github" ||
+      (bindingId !== undefined && credential.bindingId !== bindingId)
+    )
       throw new GitHubUserCredentialUnavailableError(
         "A linked GitHub user credential is unavailable",
       );
@@ -153,7 +158,10 @@ export const createGitHubAppUserClient = (options: {
   ): Promise<LinkedListing<GitHubAppUserRepository>> => {
     const bindings = await githubBindings(ownerRef);
     if (bindings.length <= 1)
-      return { repositories: await forOneIdentity(ownerRef), unreachable: [] };
+      return {
+        repositories: await forOneIdentity(ownerRef, bindings[0]?.id),
+        unreachable: [],
+      };
     const settled = await Promise.allSettled(
       bindings.map((binding) => forOneIdentity(ownerRef, binding.id)),
     );
@@ -202,7 +210,7 @@ export const createGitHubAppUserClient = (options: {
   ) =>
     withToken(
       ownerRef,
-      async (userAccessToken, _credential, request) => {
+      async (userAccessToken, credential, request) => {
         const installations = await listGitHubAppInstallationsForUser({
           fetch: request,
           userAccessToken,
@@ -229,6 +237,7 @@ export const createGitHubAppUserClient = (options: {
 
         return {
           ...repository,
+          linkedAccountId: credential.externalAccountId,
           account: installation.account,
           installationId: installation.id,
           installationUrl: installation.installationUrl,
@@ -249,7 +258,8 @@ export const createGitHubAppUserClient = (options: {
     input: { installationId: number; repositoryId: number },
   ) => {
     const bindings = await githubBindings(ownerRef);
-    if (bindings.length <= 1) return oneRepository(ownerRef, input);
+    if (bindings.length <= 1)
+      return oneRepository(ownerRef, input, bindings[0]?.id);
     let failure: unknown;
     for (const binding of bindings)
       try {
@@ -329,6 +339,13 @@ export const createGitHubAppUserClient = (options: {
     return withToken(
       ownerRef,
       async (userAccessToken, credential, request) => {
+        if (
+          input.externalAccountId !== undefined &&
+          input.externalAccountId !== credential.externalAccountId
+        )
+          throw new GitHubUserCredentialUnavailableError(
+            "The selected GitHub account is unavailable",
+          );
         const installations = await listGitHubAppInstallationsForUser({
           fetch: request,
           userAccessToken,
